@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Learning Analytics AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-body">
+
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">🧠</div>
+      <span>Learning Analytics AI</span>
+    </div>
+    <p>Masuk ke platform analisis pembelajaran</p>
+
+    <form action="../backend/login.php" method="POST">
+      <div class="field-group">
+        <div class="field-wrap">
+          <span class="field-icon">✉️</span>
+          <input type="email" name="email" placeholder="Alamat email" required>
+        </div>
+        <div class="field-wrap">
+          <span class="field-icon">🔒</span>
+          <input type="password" name="password" placeholder="Kata sandi" required>
+        </div>
+        <div class="field-wrap">
+          <span class="field-icon">👤</span>
+          <select name="role" required>
+            <option value="">Pilih peran</option>
+            <option value="guru">Guru</option>
+            <option value="siswa">Siswa</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit">Masuk Sekarang →</button>
+    </form>
+
+    <p class="login-footer">
+      Belum punya akun? <a href="register.html">Daftar di sini</a>
+    </p>
+  </div>
+
+</body>
+</html>

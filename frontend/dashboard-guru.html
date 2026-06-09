@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Guru — LA-AI</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .view { display: none; }
+    .view.active { display: block; }
+    aside ul li { cursor: pointer; }
+    aside ul li.active { background: rgba(56,189,248,.10); color: var(--accent); }
+
+    /* Tabel nilai siswa */
+    .tbl-wrap { overflow-x: auto; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    thead th {
+      text-align: left; padding: 10px 14px;
+      font-size: .7rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid rgba(255,255,255,.04); transition: background .15s; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 12px 14px; color: var(--text); }
+    .pill {
+      display: inline-block; padding: 3px 9px; border-radius: 99px;
+      font-size: .7rem; font-weight: 600;
+    }
+    .pill-green  { background: rgba(52,211,153,.12);  color: var(--accent3); }
+    .pill-blue   { background: rgba(56,189,248,.12);  color: var(--accent);  }
+    .pill-yellow { background: rgba(250,204,21,.12);  color: #facc15;        }
+    .pill-red    { background: rgba(248,113,113,.12); color: var(--danger);  }
+
+    /* Analisis AI panel */
+    .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+    @media(max-width:700px){ .ai-grid { grid-template-columns: 1fr; } }
+
+    /* ── Item list dengan tombol aksi ── */
+    .item-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .item-list li {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); font-size: .875rem;
+    }
+    .item-list li::before { content: '▸'; color: var(--accent); font-size: 11px; flex-shrink: 0; }
+    .item-list .item-name { flex: 1; }
+    .item-list .item-meta { font-size: .75rem; color: var(--muted); flex-shrink: 0; }
+    .btn-icon {
+      background: none; border: none; cursor: pointer;
+      padding: 4px 7px; border-radius: 6px; font-size: .78rem;
+      color: var(--muted); transition: background .15s, color .15s; flex-shrink: 0;
+    }
+    .btn-icon:hover { background: var(--border); color: var(--text); }
+    .btn-icon.danger:hover { background: rgba(248,113,113,.15); color: var(--danger); }
+
+    /* ── Modal ── */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.55); z-index: 999;
+      align-items: center; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 28px 28px 24px; width: 100%;
+      max-width: 520px; margin: 16px; box-shadow: 0 8px 40px rgba(0,0,0,.4);
+    }
+    .modal h3 { font-family: 'Syne', sans-serif; font-size: 1.05rem; margin-bottom: 18px; }
+    .modal label { display: block; font-size: .75rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; margin-top: 14px; }
+    .modal input, .modal select {
+      width: 100%; padding: 11px 14px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      color: var(--text); font-family: 'DM Sans', sans-serif; font-size: .9rem;
+      outline: none; box-sizing: border-box;
+    }
+    .modal input:focus, .modal select:focus { border-color: var(--accent); }
+    .modal-opsi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end; }
+    .btn-cancel {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); padding: 10px 20px; border-radius: var(--radius-sm);
+      cursor: pointer; font-size: .85rem; font-family: 'DM Sans', sans-serif;
+    }
+    .btn-save {
+      background: var(--accent); border: none; color: #0f172a;
+      padding: 10px 22px; border-radius: var(--radius-sm);
+      cursor: pointer; font-size: .85rem; font-weight: 600;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .btn-save:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Soal list di modal pilih assessment */
+    .soal-list-wrap { margin-top: 16px; }
+    .soal-list-wrap h4 { font-size: .78rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--muted); margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+<div class="dashboard">
+  <aside>
+    <div class="sidebar-brand"><div class="brand-icon">🧠</div><h2>LA–AI</h2></div>
+    <ul id="sideNav">
+      <li class="active"  onclick="navTo('viewDashboard', this)"><span class="nav-icon">📊</span> Dashboard</li>
+      <li onclick="navTo('viewMapel', this)"><span class="nav-icon">📚</span> Mata Pelajaran</li>
+      <li onclick="navTo('viewAssessment', this)"><span class="nav-icon">📝</span> Assessment & Soal</li>
+      <li onclick="navTo('viewAnalisis', this)"><span class="nav-icon">🤖</span> Analisis AI</li>
+      <li onclick="navTo('viewJawaban', this)"><span class="nav-icon">🔍</span> Jawaban Siswa</li>
+      <li class="nav-logout" onclick="logout()"><span class="nav-icon">🚪</span> Keluar</li>
+    </ul>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div><h1 id="pageTitle">Dashboard</h1><p id="welcome"></p></div>
+    </div>
+
+    <!-- ══ VIEW: DASHBOARD ══════════════════════════════════════════ -->
+    <div class="view active" id="viewDashboard">
+      <div class="cards">
+        <div class="card"><div class="card-label">Total Siswa Aktif</div><h2 id="cardSiswa">—</h2><span class="card-icon">👥</span></div>
+        <div class="card"><div class="card-label">Mata Pelajaran</div><h2 id="totalMapel">—</h2><span class="card-icon">📚</span></div>
+        <div class="card"><div class="card-label">Rata-rata Kelas</div><h2 id="cardRata">—</h2><span class="card-icon">📈</span></div>
+        <div class="card"><div class="card-label">Total Assessment</div><h2 id="cardAssessment">—</h2><span class="card-icon">📝</span></div>
+      </div>
+      <div class="content">
+        <div class="box">
+          <h2><span class="box-icon blue">📊</span> Rata-rata Nilai per Assessment</h2>
+          <canvas id="guruChart"></canvas>
+          <p id="chartEmpty" style="color:var(--muted);font-size:.82rem;display:none;margin-top:12px">
+            Belum ada data nilai. Tambah soal dan minta siswa mengerjakan assessment.
+          </p>
+        </div>
+        <div class="box">
+          <h2><span class="box-icon green">🤖</span> Ringkasan AI</h2>
+          <p id="aiRingkasan" style="font-size:.85rem;color:var(--muted);font-weight:300;line-height:1.7">Memuat data...</p>
+          <span class="ai-tag" style="margin-top:12px">✦ Dianalisis oleh AI</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: MATA PELAJARAN ══════════════════════════════════════ -->
+    <div class="view" id="viewMapel">
+      <div class="box form-box" id="formMapel">
+        <h2><span class="box-icon indigo">➕</span> Tambah Mata Pelajaran</h2>
+        <div class="input-row">
+          <input type="text" id="mapelInput" placeholder="Contoh: Matematika">
+          <button onclick="tambahMapel()">Tambah</button>
+        </div>
+        <h3>Daftar Mata Pelajaran</h3>
+        <ul id="listMapel" class="item-list"></ul>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: ASSESSMENT & SOAL ══════════════════════════════════ -->
+    <div class="view" id="viewAssessment">
+      <div class="box form-box" style="margin-bottom:20px">
+        <h2><span class="box-icon orange">📝</span> Buat Assessment</h2>
+        <div class="input-row">
+          <select id="mapelSelect"><option value="">Pilih Mata Pelajaran</option></select>
+        </div>
+        <div class="input-row">
+          <input type="text" id="assessmentInput" placeholder="Contoh: Quiz Bab 1">
+          <button onclick="tambahAssessment()">Buat</button>
+        </div>
+        <h3>Daftar Assessment</h3>
+        <ul id="listAssessment" class="item-list"></ul>
+      </div>
+
+      <div class="box form-box" id="formSoal">
+        <h2><span class="box-icon blue">❓</span> Tambah Soal ke Assessment</h2>
+        <div class="input-row" style="margin-bottom:10px">
+          <select id="assessmentSelectSoal" onchange="muatSoalGuru()"><option value="">Pilih Assessment</option></select>
+        </div>
+        <div style="margin-bottom:10px">
+          <input type="text" id="soalInput" placeholder="Tulis pertanyaan..."
+            style="width:100%;padding:13px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.9rem;outline:none">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <input type="text" id="optA" placeholder="Opsi A" style="padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">
+          <input type="text" id="optB" placeholder="Opsi B" style="padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">
+          <input type="text" id="optC" placeholder="Opsi C (opsional)" style="padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">
+          <input type="text" id="optD" placeholder="Opsi D (opsional)" style="padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">
+        </div>
+        <div class="input-row">
+          <select id="jawabanBenar">
+            <option value="">Jawaban Benar</option>
+            <option value="a">A</option><option value="b">B</option>
+            <option value="c">C</option><option value="d">D</option>
+          </select>
+          <button onclick="tambahSoal()">Tambah Soal</button>
+        </div>
+        <div class="soal-list-wrap">
+          <h4>Soal dalam Assessment Ini</h4>
+          <ul id="listSoal" class="item-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: ANALISIS AI ═════════════════════════════════════════ -->
+    <div class="view" id="viewAnalisis">
+      <!-- ── Kartu ringkasan keseluruhan ── -->
+      <div class="ai-grid">
+        <div class="card"><div class="card-label">Siswa Aktif</div><h2 id="aiCardSiswa">—</h2><span class="card-icon">👥</span></div>
+        <div class="card"><div class="card-label">Rata-rata Kelas</div><h2 id="aiCardRata">—</h2><span class="card-icon">📊</span></div>
+      </div>
+
+      <!-- ── Grafik global semua assessment ── -->
+      <div class="box" style="margin-bottom:20px">
+        <h2><span class="box-icon blue">📊</span> Grafik Rata-rata per Assessment</h2>
+        <canvas id="analisisChart"></canvas>
+      </div>
+
+      <!-- ── Pemantauan spesifik per assessment ── -->
+      <div class="box" style="margin-bottom:20px">
+        <h2><span class="box-icon indigo">🔎</span> Pantau Assessment Tertentu</h2>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:14px;line-height:1.6">
+          Pilih mata pelajaran dan assessment untuk melihat nilai tiap siswa dalam bentuk grafik batang.
+        </p>
+        <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+          <select id="analisisMapelSelect" onchange="muatAssessmentByMapel()"
+            style="flex:1;min-width:180px;padding:11px 14px;background:var(--surface2);border:1px solid var(--border);
+                   border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;
+                   font-size:.9rem;outline:none">
+            <option value="">— Pilih Mata Pelajaran —</option>
+          </select>
+          <select id="analisisAssessmentSelect" onchange="muatGrafikPerAssessment()"
+            style="flex:1;min-width:180px;padding:11px 14px;background:var(--surface2);border:1px solid var(--border);
+                   border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;
+                   font-size:.9rem;outline:none" disabled>
+            <option value="">— Pilih Assessment —</option>
+          </select>
+        </div>
+
+        <!-- Info ringkas assessment terpilih -->
+        <div id="assessmentInfoBar" style="display:none;margin-bottom:16px;padding:12px 16px;
+          background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+          display:none;gap:24px;flex-wrap:wrap">
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700">Peserta</span>
+            <span id="infoTotalPeserta" style="font-size:1.2rem;font-weight:800;color:var(--text)">—</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700">Rata-rata</span>
+            <span id="infoRataRata" style="font-size:1.2rem;font-weight:800;color:var(--accent)">—</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700">Total Soal</span>
+            <span id="infoTotalSoal" style="font-size:1.2rem;font-weight:800;color:var(--text)">—</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700">Mata Pelajaran</span>
+            <span id="infoMapel" style="font-size:1.2rem;font-weight:800;color:var(--text)">—</span>
+          </div>
+        </div>
+
+        <!-- Grafik batang nilai per siswa -->
+        <div id="grafikPerAssessmentWrap" style="display:none">
+          <canvas id="grafikPerAssessment" style="max-height:320px"></canvas>
+        </div>
+
+        <!-- Tabel nilai per siswa -->
+        <div id="tabelPerAssessmentWrap" style="display:none;margin-top:20px">
+          <h3 style="font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+            color:var(--muted);margin-bottom:12px">Rincian Nilai Siswa</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Nama Siswa</th>
+                  <th>Nilai</th>
+                  <th>Status</th>
+                  <th>Waktu Submit</th>
+                </tr>
+              </thead>
+              <tbody id="tblPerAssessment"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <p id="assessmentEmptyMsg" style="display:none;color:var(--muted);font-size:.82rem;
+          margin-top:12px;padding:16px;text-align:center">
+          Belum ada siswa yang mengerjakan assessment ini.
+        </p>
+      </div>
+
+      <div id="analisisAlert" style="display:none;margin-bottom:14px;padding:12px 16px;
+        background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.2);
+        border-radius:10px;font-size:.82rem;color:#f87171;font-weight:500;line-height:1.6"></div>
+
+      <!-- ── Tabel ringkasan semua siswa ── -->
+      <div class="box">
+        <h2><span class="box-icon green">🤖</span> Nilai & Status AI per Siswa</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama Siswa</th><th>Dikerjakan</th>
+                <th>Rata-rata Nilai</th><th>Status AI</th><th>Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody id="tblSiswa">
+              <tr><td colspan="5" style="color:var(--muted);padding:20px;text-align:center">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: JAWABAN SISWA ══════════════════════════════════════════ -->
+    <div class="view" id="viewJawaban">
+      <div class="box form-box" style="margin-bottom:20px">
+        <h2><span class="box-icon blue">🔍</span> Pilih Assessment</h2>
+        <div class="input-row" style="margin-bottom:0">
+          <select id="jawabanAssessmentSelect" onchange="muatJawabanSiswa()">
+            <option value="">Pilih Assessment untuk diperiksa</option>
+          </select>
+        </div>
+      </div>
+      <div id="jawabanContainer" style="display:none">
+        <div class="box" style="margin-bottom:16px">
+          <h2><span class="box-icon orange">📋</span> Kunci Jawaban & Edit</h2>
+          <p style="font-size:.8rem;color:var(--muted);margin-bottom:14px">
+            Klik <b>Edit Kunci</b> pada soal mana pun untuk mengubah jawaban benar. Skor semua siswa akan dihitung ulang otomatis.
+          </p>
+          <ul id="listSoalKunci" class="item-list"></ul>
+        </div>
+        <div class="box">
+          <h2><span class="box-icon green">👥</span> Jawaban Per Siswa</h2>
+          <div class="tbl-wrap">
+            <table id="tblJawabanSiswa">
+              <thead id="tblJawabanHead"></thead>
+              <tbody id="tblJawabanBody"></tbody>
+            </table>
+          </div>
+          <p id="jawabanEmptyMsg" style="color:var(--muted);font-size:.82rem;display:none;margin-top:12px">
+            Belum ada siswa yang mengerjakan assessment ini.
+          </p>
+        </div>
+      </div>
+    </div>
+
+
+
+<!-- ══ MODAL: EDIT MATA PELAJARAN ════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalEditMapel">
+  <div class="modal">
+    <h3>✏️ Edit Mata Pelajaran</h3>
+    <input type="hidden" id="editMapelId">
+    <label>Nama Mata Pelajaran</label>
+    <input type="text" id="editMapelNama" placeholder="Nama mata pelajaran">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="tutupModal('modalEditMapel')">Batal</button>
+      <button class="btn-save" id="btnSimpanMapel" onclick="simpanEditMapel()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: EDIT ASSESSMENT ════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalEditAssessment">
+  <div class="modal">
+    <h3>✏️ Edit Assessment</h3>
+    <input type="hidden" id="editAssessmentId">
+    <label>Judul Assessment</label>
+    <input type="text" id="editAssessmentTitle" placeholder="Judul assessment">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="tutupModal('modalEditAssessment')">Batal</button>
+      <button class="btn-save" id="btnSimpanAssessment" onclick="simpanEditAssessment()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: EDIT SOAL ══════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalEditSoal">
+  <div class="modal" style="max-width:580px">
+    <h3>✏️ Edit Soal</h3>
+    <input type="hidden" id="editSoalId">
+    <label>Pertanyaan</label>
+    <input type="text" id="editSoalQuestion" placeholder="Tulis pertanyaan...">
+    <label>Opsi Jawaban</label>
+    <div class="modal-opsi">
+      <input type="text" id="editOptA" placeholder="Opsi A">
+      <input type="text" id="editOptB" placeholder="Opsi B">
+      <input type="text" id="editOptC" placeholder="Opsi C (opsional)">
+      <input type="text" id="editOptD" placeholder="Opsi D (opsional)">
+    </div>
+    <label>Jawaban Benar</label>
+    <select id="editJawabanBenar">
+      <option value="a">A</option><option value="b">B</option>
+      <option value="c">C</option><option value="d">D</option>
+    </select>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="tutupModal('modalEditSoal')">Batal</button>
+      <button class="btn-save" id="btnSimpanSoal" onclick="simpanEditSoal()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: EDIT KUNCI JAWABAN ════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalEditKunci">
+  <div class="modal">
+    <h3>🔑 Edit Kunci Jawaban</h3>
+    <input type="hidden" id="editKunciSoalId">
+    <p id="editKunciPertanyaan" style="font-size:.85rem;color:var(--text);margin-bottom:16px;line-height:1.6;padding:10px 14px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)"></p>
+    <label>Jawaban Benar (baru)</label>
+    <select id="editKunciJawaban">
+      <option value="a">A</option>
+      <option value="b">B</option>
+      <option value="c">C</option>
+      <option value="d">D</option>
+    </select>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:12px;line-height:1.5">
+      ⚠️ Setelah disimpan, skor semua siswa yang sudah mengerjakan akan dihitung ulang otomatis.
+    </p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="tutupModal('modalEditKunci')">Batal</button>
+      <button class="btn-save" id="btnSimpanKunci" onclick="simpanEditKunci()">Simpan & Recalculate</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: EDIT JAWABAN SISWA ════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalEditJawabanSiswa">
+  <div class="modal">
+    <h3>✏️ Edit Jawaban Siswa</h3>
+    <input type="hidden" id="ejsStudentId">
+    <input type="hidden" id="ejsQuestionId">
+    <input type="hidden" id="ejsAssessmentId">
+    <label>Siswa</label>
+    <p id="ejsStudentName" style="font-size:.9rem;font-weight:600;color:var(--text);margin:4px 0 14px"></p>
+    <label>Jawaban Baru</label>
+    <select id="ejsJawaban"></select>
+    <p id="ejsKunciInfo" style="font-size:.75rem;color:var(--accent3);margin-top:10px;font-weight:600"></p>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:6px;line-height:1.5">
+      Skor siswa ini akan dihitung ulang otomatis setelah disimpan.
+    </p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="tutupModal('modalEditJawabanSiswa')">Batal</button>
+      <button class="btn-save" id="btnSimpanJawabanSiswa" onclick="simpanEditJawabanSiswa()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>loadGuru();</script>
+</body>
+</html>

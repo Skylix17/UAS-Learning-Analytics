@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Siswa — LA-AI</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .view { display: none; }
+    .view.active { display: block; }
+    aside ul li { cursor: pointer; }
+    aside ul li.active { background: rgba(56,189,248,.10); color: var(--accent); }
+
+    /* ── Breadcrumb ── */
+    .breadcrumb {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .78rem; color: var(--muted);
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .breadcrumb span { cursor: pointer; transition: color .15s; }
+    .breadcrumb span:hover { color: var(--accent); }
+    .breadcrumb .sep { opacity: .4; }
+    .breadcrumb .current { color: var(--text); cursor: default; }
+
+    /* ── Item grid ── */
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px; margin-top: 8px;
+    }
+    .item-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 18px;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: transform .2s, box-shadow .2s, border-color .2s;
+    }
+    .item-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      border-color: rgba(56,189,248,.3);
+    }
+    .item-card .ic-icon { font-size: 28px; margin-bottom: 10px; }
+    .item-card .ic-title {
+      font-family: 'Syne', sans-serif; font-weight: 700;
+      font-size: .9rem; color: var(--text); margin-bottom: 4px;
+    }
+    .item-card .ic-sub { font-size: .75rem; color: var(--muted); font-weight: 300; }
+    .item-card .ic-badge {
+      position: absolute; top: 12px; right: 12px;
+      padding: 3px 8px; border-radius: 99px; font-size: .65rem; font-weight: 600;
+    }
+    .badge-done   { background: rgba(52,211,153,.12); color: var(--accent3); border: 1px solid rgba(52,211,153,.2); }
+    .badge-new    { background: rgba(56,189,248,.12);  color: var(--accent);  border: 1px solid rgba(56,189,248,.2); }
+    .badge-none   { background: rgba(100,116,139,.1);  color: var(--muted);   border: 1px solid rgba(100,116,139,.15); }
+
+    /* ── Skeleton ── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%);
+      background-size: 200% 100%; animation: shimmer 1.4s infinite;
+      border-radius: 8px; height: 18px; margin-bottom: 8px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    .skeleton-card { height: 120px; border-radius: var(--radius); margin-bottom: 0; }
+
+    /* ── Quiz ── */
+    .quiz-wrap { max-width: 680px; }
+    .quiz-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .quiz-progress .bar-bg { flex:1; height:4px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+    .quiz-progress .bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px; transition:width .4s; }
+    .quiz-progress .prog-label { font-size:.78rem; color:var(--muted); white-space:nowrap; }
+    .question-box {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius); padding:28px; margin-bottom:16px;
+    }
+    .question-box .q-num { font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); margin-bottom:10px; }
+    .question-box .q-text { font-family:'Syne',sans-serif; font-weight:700; font-size:1rem; color:var(--text); line-height:1.5; }
+    .options { display:flex; flex-direction:column; gap:10px; margin-top:20px; }
+    .option-btn {
+      display:flex; align-items:center; gap:12px; padding:13px 16px;
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:var(--radius-sm); cursor:pointer; text-align:left;
+      width:100%; color:var(--text); font-family:'DM Sans',sans-serif; font-size:.88rem;
+      transition:border-color .15s, background .15s;
+    }
+    .option-btn:hover { border-color:rgba(56,189,248,.4); background:rgba(56,189,248,.05); }
+    .option-btn.selected { border-color:var(--accent); background:rgba(56,189,248,.08); }
+    .option-btn .opt-label {
+      width:26px; height:26px; border-radius:50%; flex-shrink:0;
+      background:var(--surface); border:1px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      font-size:.75rem; font-weight:700; color:var(--muted);
+      transition:background .15s, color .15s;
+    }
+    .option-btn.selected .opt-label { background:var(--accent); color:#0a0f1e; border-color:var(--accent); }
+    .quiz-nav { display:flex; gap:10px; margin-top:8px; }
+    .btn-outline {
+      padding:11px 20px; background:transparent; border:1px solid var(--border);
+      border-radius:var(--radius-sm); color:var(--muted);
+      font-family:'Syne',sans-serif; font-weight:700; font-size:.82rem; cursor:pointer;
+      transition:border-color .15s, color .15s; width:auto;
+    }
+    .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+
+    /* ── Hasil assessment ── */
+    .hasil-wrap { max-width:600px; }
+    .score-circle {
+      width:120px; height:120px; border-radius:50%;
+      border:3px solid var(--accent);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      margin:0 auto 24px;
+      background:rgba(56,189,248,.05); box-shadow:0 0 32px rgba(56,189,248,.12);
+      transition:border-color .4s;
+    }
+    .score-circle .sc-val { font-family:'Syne',sans-serif; font-weight:800; font-size:2rem; color:var(--accent); line-height:1; }
+    .score-circle .sc-label { font-size:.65rem; color:var(--muted); margin-top:2px; }
+    .hasil-info { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px; }
+    .hi-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; text-align:center; }
+    .hi-card .hi-label { font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+    .hi-card .hi-val { font-family:'Syne',sans-serif; font-weight:700; font-size:1.1rem; color:var(--text); }
+    .ai-rekom { background:rgba(52,211,153,.06); border:1px solid rgba(52,211,153,.18); border-radius:var(--radius); padding:20px; }
+    .ai-rekom h3 { font-family:'Syne',sans-serif; font-weight:700; font-size:.85rem; color:var(--accent3); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+    .ai-rekom p { font-size:.85rem; color:var(--text); line-height:1.65; font-weight:300; }
+
+    /* ── Grafik Nilai ── */
+    .grafik-wrap { max-width:800px; }
+    .riwayat-list { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+    .riwayat-item {
+      display:flex; align-items:center; gap:14px;
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:12px 16px;
+    }
+    .ri-score {
+      width:48px; height:48px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Syne',sans-serif; font-weight:800; font-size:.95rem;
+    }
+    .ri-info { flex:1; }
+    .ri-info .ri-title { font-weight:500; font-size:.88rem; color:var(--text); }
+    .ri-info .ri-mapel { font-size:.72rem; color:var(--muted); margin-top:2px; }
+    .ri-date { font-size:.7rem; color:var(--muted); white-space:nowrap; }
+
+    /* ── Hasil AI ── */
+    .ai-hasil-wrap { max-width:680px; }
+    .ai-status-card {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius); padding:28px; margin-bottom:20px;
+      display:flex; align-items:center; gap:24px;
+    }
+    .ai-big-icon { font-size:52px; flex-shrink:0; }
+    .ai-status-card h2 { font-family:'Syne',sans-serif; font-weight:800; font-size:1.4rem; color:var(--text); margin-bottom:6px; }
+    .ai-status-card p { font-size:.85rem; color:var(--muted); font-weight:300; line-height:1.7; }
+    .ai-stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+    .ai-tip {
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:16px;
+    }
+    .ai-tip .tip-label { font-size:.68rem; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); margin-bottom:6px; }
+    .ai-tip .tip-val { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem; color:var(--text); }
+    .ai-progress-bar { margin-top:20px; }
+    .ai-progress-bar .ap-label { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); margin-bottom:6px; }
+    .ap-track { height:8px; background:var(--surface2); border-radius:8px; overflow:hidden; }
+    .ap-fill { height:100%; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width 1s ease; }
+
+    .empty-state { text-align:center; padding:48px 20px; color:var(--muted); }
+    .empty-state .es-icon { font-size:40px; margin-bottom:12px; opacity:.5; }
+    .empty-state p { font-size:.85rem; }
+
+    @media(max-width:600px) {
+      .hasil-info, .ai-stats-grid { grid-template-columns:1fr 1fr; }
+      .item-grid { grid-template-columns:1fr; }
+      .ai-status-card { flex-direction:column; text-align:center; }
+    }
+  </style>
+</head>
+<body>
+<div class="dashboard">
+  <aside>
+    <div class="sidebar-brand"><div class="brand-icon">🧠</div><h2>LA–AI</h2></div>
+    <ul id="sideNav">
+      <li class="active" onclick="navTo('mapel',this)"><span class="nav-icon">📚</span> Mata Pelajaran</li>
+      <li onclick="navTo('grafik',this)"><span class="nav-icon">📊</span> Grafik Nilai</li>
+      <li onclick="navTo('hasilai',this)"><span class="nav-icon">🏆</span> Hasil AI</li>
+      <li class="nav-logout" onclick="logout()"><span class="nav-icon">🚪</span> Keluar</li>
+    </ul>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div><h1 id="pageTitle">Mata Pelajaran</h1><p id="welcome"></p></div>
+    </div>
+    <div class="breadcrumb" id="breadcrumb">
+      <span class="current">📚 Mata Pelajaran</span>
+    </div>
+
+    <!-- ══ VIEW: MATA PELAJARAN ══════════════════════════════════════ -->
+    <div class="view active" id="viewMapel">
+      <div class="item-grid" id="gridMapel">
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: DAFTAR ASSESSMENT ═══════════════════════════════════ -->
+    <div class="view" id="viewAssessment">
+      <div class="item-grid" id="gridAssessment"></div>
+    </div>
+
+    <!-- ══ VIEW: KERJAKAN SOAL ════════════════════════════════════════ -->
+    <div class="view" id="viewSoal">
+      <div class="quiz-wrap">
+        <div class="quiz-progress">
+          <div class="bar-bg"><div class="bar-fill" id="quizBar" style="width:0%"></div></div>
+          <span class="prog-label" id="progLabel">0 / 0</span>
+        </div>
+        <div class="question-box">
+          <div class="q-num" id="qNum">Soal 1</div>
+          <div class="q-text" id="qText"></div>
+          <div class="options" id="qOptions"></div>
+        </div>
+        <div class="quiz-nav">
+          <button class="btn-outline" id="btnPrev" onclick="prevSoal()">← Sebelumnya</button>
+          <button class="btn-outline" id="btnNext" onclick="nextSoal()">Selanjutnya →</button>
+          <button id="btnSubmit" onclick="submitJawaban()" style="display:none;width:auto;padding:11px 24px;font-size:.85rem">Kumpulkan →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: HASIL ASSESSMENT ════════════════════════════════════ -->
+    <div class="view" id="viewHasil">
+      <div class="hasil-wrap">
+        <div class="score-circle">
+          <div class="sc-val" id="hasilScore">0</div>
+          <div class="sc-label">NILAI</div>
+        </div>
+        <div class="hasil-info">
+          <div class="hi-card"><div class="hi-label">Benar</div><div class="hi-val" id="hasilBenar">0</div></div>
+          <div class="hi-card"><div class="hi-label">Total Soal</div><div class="hi-val" id="hasilTotal">0</div></div>
+          <div class="hi-card"><div class="hi-label">Status AI</div><div class="hi-val" id="hasilStatus" style="font-size:.9rem">—</div></div>
+          <div class="hi-card"><div class="hi-label">Persentase</div><div class="hi-val" id="hasilPersen">0%</div></div>
+        </div>
+        <div class="ai-rekom">
+          <h3>🤖 Rekomendasi AI</h3>
+          <p id="hasilRekom">—</p>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+          <button class="btn-outline" onclick="navTo('mapel', document.querySelector('#sideNav li'))">← Kembali ke Mapel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: GRAFIK NILAI ═════════════════════════════════════════ -->
+    <div class="view" id="viewGrafik">
+      <div class="grafik-wrap">
+        <!-- Stat cards -->
+        <div class="cards" style="margin-bottom:24px">
+          <div class="card"><div class="card-label">Total Dikerjakan</div><h2 id="gTotal">—</h2><span class="card-icon">📝</span></div>
+          <div class="card"><div class="card-label">Rata-rata</div><h2 id="gRata">—</h2><span class="card-icon">📊</span></div>
+          <div class="card"><div class="card-label">Tertinggi</div><h2 id="gMax">—</h2><span class="card-icon">🏆</span></div>
+          <div class="card"><div class="card-label">Terendah</div><h2 id="gMin">—</h2><span class="card-icon">📉</span></div>
+        </div>
+
+        <!-- Chart -->
+        <div class="box" style="margin-bottom:20px">
+          <h2><span class="box-icon blue">📈</span> Perkembangan Nilai</h2>
+          <canvas id="grafikChart"></canvas>
+          <p id="grafikEmpty" style="color:var(--muted);font-size:.82rem;display:none;margin-top:12px;text-align:center;padding:24px 0">
+            Belum ada assessment yang dikerjakan. Pilih mata pelajaran dan mulai kerjakan assessment!
+          </p>
+        </div>
+
+        <!-- Riwayat -->
+        <div class="box">
+          <h2><span class="box-icon indigo">📋</span> Riwayat Pengerjaan</h2>
+          <div class="riwayat-list" id="riwayatList">
+            <div class="skeleton" style="height:64px;border-radius:10px"></div>
+            <div class="skeleton" style="height:64px;border-radius:10px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: HASIL AI ═════════════════════════════════════════════ -->
+    <div class="view" id="viewHasilAI">
+      <div class="ai-hasil-wrap">
+
+        <!-- Status card -->
+        <div class="ai-status-card" id="aiStatusCard">
+          <div class="ai-big-icon" id="aiBigIcon">🤖</div>
+          <div>
+            <h2 id="aiStatusJudul">Memuat...</h2>
+            <p id="aiStatusDesc">Memuat data hasil AI kamu...</p>
+          </div>
+        </div>
+
+        <!-- Mini stats -->
+        <div class="ai-stats-grid">
+          <div class="ai-tip"><div class="tip-label">Nilai Rata-rata</div><div class="tip-val" id="aiRata">—</div></div>
+          <div class="ai-tip"><div class="tip-label">Tertinggi</div><div class="tip-val" id="aiMax">—</div></div>
+          <div class="ai-tip"><div class="tip-label">Terendah</div><div class="tip-val" id="aiMin">—</div></div>
+          <div class="ai-tip"><div class="tip-label">Dikerjakan</div><div class="tip-val" id="aiTotal">—</div></div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="box ai-progress-bar" style="margin-bottom:20px">
+          <h2 style="margin-bottom:16px"><span class="box-icon green">📊</span> Level Pemahaman</h2>
+          <div class="ap-label"><span>0</span><span id="apScore">0</span><span>100</span></div>
+          <div class="ap-track"><div class="ap-fill" id="apFill" style="width:0%"></div></div>
+          <p id="apDesc" style="margin-top:10px;font-size:.78rem;color:var(--muted);font-weight:300"></p>
+        </div>
+
+        <!-- Probabilitas per kelas -->
+        <div class="box" id="aiProbaBox" style="margin-bottom:20px">
+          <h2 style="margin-bottom:16px"><span class="box-icon indigo">🎯</span> Probabilitas Level</h2>
+          <div id="aiProbaList"></div>
+        </div>
+
+        <!-- Insights -->
+        <div class="box" id="aiInsightsBox" style="margin-bottom:20px;display:none">
+          <h2 style="margin-bottom:12px"><span class="box-icon orange">💡</span> Insights</h2>
+          <ul id="aiInsightsList" style="list-style:none;display:flex;flex-direction:column;gap:8px"></ul>
+        </div>
+
+        <!-- Rekomendasi AI -->
+        <div class="ai-rekom" id="aiRekomendasiBox">
+          <h3>✦ Rekomendasi dari AI</h3>
+          <p id="aiRekomendasiText">—</p>
+        </div>
+
+        <!-- Terakhir dianalisis -->
+        <p id="aiUpdatedAt" style="margin-top:14px;font-size:.72rem;color:var(--muted);text-align:right"></p>
+
+        <!-- Belum ada data -->
+        <div class="empty-state" id="aiEmptyState" style="display:none">
+          <div class="es-icon">🤖</div>
+          <p>Belum ada analisis AI untukmu.<br>Kerjakan assessment terlebih dahulu!</p>
+          <button onclick="navTo('mapel', document.querySelector('#sideNav li'))"
+            style="width:auto;padding:11px 24px;font-size:.85rem;margin-top:16px">
+            Mulai Kerjakan →
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ VIEW: REVIEW JAWABAN ══════════════════════════════════════════════ -->
+    <div class="view" id="viewReview">
+      <div id="reviewLoadingMsg" style="color:var(--muted);font-size:.85rem;padding:20px">Memuat review...</div>
+      <div id="reviewContent" style="display:none">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding:16px 20px;
+          background:var(--surface2);border:1px solid var(--border);border-radius:12px;flex-wrap:wrap">
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700">Nilai Kamu</span>
+            <span id="reviewNilai" style="font-size:1.6rem;font-weight:900;color:var(--accent)">—</span>
+          </div>
+          <div style="flex:1;font-size:.8rem;color:var(--muted)" id="reviewWaktu"></div>
+          <div style="padding:8px 16px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.25);
+            border-radius:8px;font-size:.78rem;color:#38bdf8;font-weight:600">
+            🔒 Mode Review — Jawaban tidak bisa diubah
+          </div>
+        </div>
+        <div id="reviewSoalList"></div>
+        <button class="btn-outline" style="margin-top:16px"
+          onclick="pilihMapel(state.mapelAktif)">← Kembali ke Mapel</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="script.js"></script>
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let state = {
+  mapelAktif: null, assessmentAktif: null,
+  soalList: [], soalIndex: 0, jawaban: {}
+};
+let grafikChartInstance = null;
+
+// ─── Nav ──────────────────────────────────────────────────────────────────────
+function navTo(key, el) {
+  const map = {
+    mapel:   { view: 'viewMapel',    title: 'Mata Pelajaran', bc: [{label:'📚 Mata Pelajaran'}] },
+    grafik:  { view: 'viewGrafik',   title: 'Grafik Nilai',   bc: [{label:'📊 Grafik Nilai'}] },
+    hasilai: { view: 'viewHasilAI',  title: 'Hasil AI',       bc: [{label:'🏆 Hasil AI'}] },
+  };
+  const cfg = map[key];
+  if (!cfg) return;
+
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(cfg.view).classList.add('active');
+  document.querySelectorAll('#sideNav li:not(.nav-logout)').forEach(li => li.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('pageTitle').textContent = cfg.title;
+  setBreadcrumb(cfg.bc);
+
+  if (key === 'mapel')   muatMapel();
+  if (key === 'grafik')  muatGrafik();
+  if (key === 'hasilai') muatHasilAI();
+}
+
+function setBreadcrumb(items) {
+  document.getElementById('breadcrumb').innerHTML = items.map((item, i) => {
+    const last = i === items.length - 1;
+    return last
+      ? `<span class="current">${item.label}</span>`
+      : `<span onclick="${item.fn}">${item.label}</span><span class="sep">›</span>`;
+  }).join('');
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  await cekLogin();
+  muatMapel();
+}
+
+// ══ MATA PELAJARAN ════════════════════════════════════════════════════════════
+async function muatMapel() {
+  showView('viewMapel');
+  document.getElementById('pageTitle').textContent = 'Mata Pelajaran';
+  setBreadcrumb([{ label: '📚 Mata Pelajaran' }]);
+  const grid = document.getElementById('gridMapel');
+  grid.innerHTML = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+  try {
+    const data = await (await fetch('../backend/ambil_subjects_siswa.php')).json();
+    grid.innerHTML = '';
+    if (!data.length) {
+      grid.innerHTML = `<div class="empty-state"><div class="es-icon">📭</div><p>Belum ada mata pelajaran tersedia.</p></div>`; return;
+    }
+    data.forEach(m => {
+      const c = document.createElement('div');
+      c.className = 'item-card';
+      c.innerHTML = `<div class="ic-icon">📚</div><div class="ic-title">${m.subject_name}</div><div class="ic-sub">Guru: ${m.teacher_name}</div>`;
+      c.onclick = () => pilihMapel(m);
+      grid.appendChild(c);
+    });
+  } catch { grid.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><p>Gagal memuat mata pelajaran.</p></div>`; }
+}
+
+function keViewMapel() { navTo('mapel', document.querySelector('#sideNav li')); }
+
+// ══ ASSESSMENT ════════════════════════════════════════════════════════════════
+async function pilihMapel(mapel) {
+  state.mapelAktif = mapel;
+  showView('viewAssessment');
+  document.getElementById('pageTitle').textContent = mapel.subject_name;
+  setBreadcrumb([
+    { label: '📚 Mata Pelajaran', fn: 'keViewMapel()' },
+    { label: mapel.subject_name }
+  ]);
+  const grid = document.getElementById('gridAssessment');
+  grid.innerHTML = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+  try {
+    const data = await (await fetch(`../backend/ambil_assessment.php?subject_id=${mapel.id}`)).json();
+    grid.innerHTML = '';
+    if (!data.length) {
+      grid.innerHTML = `<div class="empty-state"><div class="es-icon">📝</div><p>Belum ada assessment di mapel ini.</p></div>`; return;
+    }
+    data.forEach(a => {
+      const sudah = a.nilai_saya !== null;
+      const c = document.createElement('div');
+      c.className = 'item-card';
+      c.innerHTML = `
+        ${sudah
+          ? `<span class="ic-badge badge-done">✓ Nilai: ${a.nilai_saya}</span>`
+          : (a.total_soal > 0
+            ? `<span class="ic-badge badge-new">Baru</span>`
+            : `<span class="ic-badge badge-none">Belum ada soal</span>`)}
+        <div class="ic-icon">📝</div>
+        <div class="ic-title">${a.title}</div>
+        <div class="ic-sub">${a.total_soal} soal${a.total_soal == 0 ? ' — hubungi guru' : ''}</div>`;
+      if (a.total_soal > 0) {
+        if (sudah) c.onclick = () => bukaReview(a);
+        else       c.onclick = () => mulaiAssessment(a);
+      } else {
+        c.style.cursor = 'default';
+      }
+      grid.appendChild(c);
+    });
+  } catch { grid.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><p>Gagal memuat assessment.</p></div>`; }
+}
+
+// ══ REVIEW JAWABAN (sudah dikerjakan) ═════════════════════════════════════════
+async function bukaReview(assessment) {
+  state.assessmentAktif = assessment;
+  showView('viewReview');
+  document.getElementById('pageTitle').textContent = assessment.title;
+  setBreadcrumb([
+    { label: '📚 Mata Pelajaran', fn: 'keViewMapel()' },
+    { label: state.mapelAktif.subject_name, fn: `pilihMapel(${JSON.stringify(state.mapelAktif)})` },
+    { label: 'Review: ' + assessment.title }
+  ]);
+
+  const loadMsg    = document.getElementById('reviewLoadingMsg');
+  const content    = document.getElementById('reviewContent');
+  loadMsg.style.display = 'block';
+  content.style.display = 'none';
+
+  try {
+    const res  = await fetch(`../backend/ambil_review_jawaban.php?assessment_id=${assessment.id}`);
+    const data = await res.json();
+    if (data.error) { loadMsg.textContent = '⚠️ ' + data.error; return; }
+
+    document.getElementById('reviewNilai').textContent = data.score;
+    document.getElementById('reviewWaktu').textContent =
+      'Dikumpulkan: ' + new Date(data.submitted_at).toLocaleString('id-ID', {
+        day:'2-digit', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'
+      });
+
+    const container = document.getElementById('reviewSoalList');
+    container.innerHTML = data.review.map((s, i) => {
+      const opts = ['a','b','c','d'].map(k => {
+        if (!s['option_' + k]) return '';
+        const isSelected = s.selected === k;
+        const isCorrect  = s.correct_answer === k;
+        let bg = 'var(--surface2)', border = 'var(--border)', color = 'var(--text)', icon = '';
+        if (isCorrect)             { bg = 'rgba(52,211,153,.12)'; border = '#34d399'; color = '#34d399'; icon = ' ✓'; }
+        if (isSelected && !isCorrect) { bg = 'rgba(248,113,113,.12)'; border = '#f87171'; color = '#f87171'; icon = ' ✗'; }
+        return `<div style="padding:12px 16px;background:${bg};border:1px solid ${border};
+          border-radius:8px;margin-bottom:8px;display:flex;align-items:center;gap:12px;
+          font-size:.88rem;color:${color}">
+          <span style="width:22px;height:22px;border-radius:50%;background:${border};
+            color:#0f172a;font-weight:800;font-size:.72rem;display:flex;align-items:center;
+            justify-content:center;flex-shrink:0">${k.toUpperCase()}</span>
+          <span>${s['option_' + k]}${icon}</span>
+        </div>`;
+      }).join('');
+
+      const statusIcon = s.is_correct ? '✅' : '❌';
+      return `<div style="margin-bottom:20px;padding:18px 20px;background:var(--surface);
+        border:1px solid var(--border);border-radius:12px">
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;
+          color:var(--muted);font-weight:700;margin-bottom:8px">Soal ${i+1} ${statusIcon}</div>
+        <p style="font-size:.92rem;font-weight:600;margin-bottom:14px;line-height:1.6">${s.question}</p>
+        ${opts}
+        ${!s.selected ? `<p style="font-size:.75rem;color:#facc15;margin-top:6px">⚠️ Tidak dijawab</p>` : ''}
+      </div>`;
+    }).join('');
+
+    loadMsg.style.display = 'none';
+    content.style.display = 'block';
+  } catch(e) {
+    loadMsg.textContent = '⚠️ Gagal memuat review jawaban.';
+    console.error(e);
+  }
+}
+
+// ══ KERJAKAN SOAL ═════════════════════════════════════════════════════════════
+async function mulaiAssessment(assessment) {
+  state.assessmentAktif = assessment; state.soalIndex = 0; state.jawaban = {};
+  showView('viewSoal');
+  document.getElementById('pageTitle').textContent = assessment.title;
+  setBreadcrumb([
+    { label: '📚 Mata Pelajaran', fn: 'keViewMapel()' },
+    { label: state.mapelAktif.subject_name, fn: `pilihMapel(${JSON.stringify(state.mapelAktif)})` },
+    { label: assessment.title }
+  ]);
+  try {
+    const data = await (await fetch(`../backend/ambil_soal.php?assessment_id=${assessment.id}`)).json();
+    if (data.error || !data.soal.length) { document.getElementById('qText').textContent = 'Belum ada soal.'; return; }
+    state.soalList = data.soal;
+    renderSoal();
+  } catch { document.getElementById('qText').textContent = 'Gagal memuat soal.'; }
+}
+
+function renderSoal() {
+  const soal = state.soalList[state.soalIndex], total = state.soalList.length, idx = state.soalIndex;
+  document.getElementById('quizBar').style.width  = Math.round(((idx+1)/total)*100) + '%';
+  document.getElementById('progLabel').textContent = `${idx+1} / ${total}`;
+  document.getElementById('qNum').textContent      = `Soal ${idx+1}`;
+  document.getElementById('qText').textContent     = soal.question;
+  const opts = document.getElementById('qOptions');
+  opts.innerHTML = '';
+  ['a','b','c','d'].forEach(k => {
+    if (!soal['option_'+k]) return;
+    const btn = document.createElement('button');
+    btn.className = 'option-btn' + (state.jawaban[soal.id]===k ? ' selected' : '');
+    btn.innerHTML = `<span class="opt-label">${k.toUpperCase()}</span>${soal['option_'+k]}`;
+    btn.onclick   = () => { state.jawaban[soal.id] = k; renderSoal(); };
+    opts.appendChild(btn);
+  });
+  document.getElementById('btnPrev').style.visibility = idx===0        ? 'hidden' : 'visible';
+  document.getElementById('btnNext').style.display    = idx<total-1    ? 'block'  : 'none';
+  document.getElementById('btnSubmit').style.display  = idx===total-1  ? 'block'  : 'none';
+}
+
+function prevSoal() { if (state.soalIndex>0) { state.soalIndex--; renderSoal(); } }
+function nextSoal() {
+  if (!state.jawaban[state.soalList[state.soalIndex].id]) { alert('Pilih jawaban terlebih dahulu!'); return; }
+  if (state.soalIndex < state.soalList.length-1) { state.soalIndex++; renderSoal(); }
+}
+
+async function submitJawaban() {
+  const belum = state.soalList.filter(s => !state.jawaban[s.id]);
+  if (belum.length) { alert(`Masih ada ${belum.length} soal yang belum dijawab!`); return; }
+  const btn = document.getElementById('btnSubmit');
+  btn.disabled = true; btn.textContent = 'Menyimpan...';
+  try {
+    const data = await (await fetch('../backend/simpan_jawaban.php', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ assessment_id: state.assessmentAktif.id, jawaban: state.jawaban })
+    })).json();
+    if (data.success) tampilkanHasil(data);
+    else { alert(data.message || 'Gagal!'); btn.disabled=false; btn.textContent='Kumpulkan →'; }
+  } catch { alert('Terjadi kesalahan.'); btn.disabled=false; btn.textContent='Kumpulkan →'; }
+}
+
+// ══ HASIL ASSESSMENT ══════════════════════════════════════════════════════════
+function tampilkanHasil(data) {
+  showView('viewHasil');
+  document.getElementById('pageTitle').textContent = 'Hasil Assessment';
+  setBreadcrumb([
+    { label: '📚 Mata Pelajaran', fn: 'keViewMapel()' },
+    { label: state.mapelAktif.subject_name, fn: `pilihMapel(${JSON.stringify(state.mapelAktif)})` },
+    { label: 'Hasil' }
+  ]);
+  let count = 0;
+  const el = document.getElementById('hasilScore');
+  const timer = setInterval(() => {
+    count += Math.ceil(data.score/30);
+    if (count >= data.score) { count = data.score; clearInterval(timer); }
+    el.textContent = count;
+  }, 30);
+  document.getElementById('hasilBenar').textContent  = data.benar;
+  document.getElementById('hasilTotal').textContent  = data.total;
+  document.getElementById('hasilStatus').textContent = data.prediction;
+  document.getElementById('hasilPersen').textContent = data.score + '%';
+  document.getElementById('hasilRekom').textContent  = data.recommendation;
+  const circle = document.querySelector('.score-circle');
+  if      (data.score>=85) circle.style.borderColor='var(--accent3)';
+  else if (data.score>=70) circle.style.borderColor='var(--accent)';
+  else if (data.score>=55) circle.style.borderColor='#facc15';
+  else                     circle.style.borderColor='var(--danger)';
+}
+
+
+
+// ══ GRAFIK NILAI ══════════════════════════════════════════════════════════════
+async function muatGrafik() {
+  showView('viewGrafik');
+  const listEl = document.getElementById('riwayatList');
+  listEl.innerHTML = `<div class="skeleton" style="height:64px;border-radius:10px"></div><div class="skeleton" style="height:64px;border-radius:10px"></div>`;
+  document.getElementById('grafikEmpty').style.display = 'none';
+
+  try {
+    const data = await (await fetch('../backend/ambil_riwayat_siswa.php')).json();
+    const s    = data.summary;
+
+    // Stat cards
+    document.getElementById('gTotal').textContent = s.total;
+    document.getElementById('gRata').textContent  = s.rata  || '—';
+    document.getElementById('gMax').textContent   = s.tertinggi || '—';
+    document.getElementById('gMin').textContent   = s.terendah  || '—';
+
+    // Grafik
+    const ctx = document.getElementById('grafikChart');
+    if (grafikChartInstance) grafikChartInstance.destroy();
+
+    if (!data.riwayat.length) {
+      document.getElementById('grafikEmpty').style.display = 'block';
+      listEl.innerHTML = `<div class="empty-state"><div class="es-icon">📋</div><p>Belum ada riwayat pengerjaan.</p></div>`;
+      return;
+    }
+
+    grafikChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.riwayat.map(r => r.assessment_title),
+        datasets: [{
+          label: 'Nilai',
+          data: data.riwayat.map(r => r.score),
+          borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.08)',
+          borderWidth: 2, tension: 0.4, fill: true,
+          pointBackgroundColor: data.riwayat.map(r =>
+            r.score>=85 ? '#34d399' : r.score>=70 ? '#38bdf8' : r.score>=55 ? '#facc15' : '#f87171'
+          ),
+          pointRadius: 6, pointHoverRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterLabel: (ctx) => `Mapel: ${data.riwayat[ctx.dataIndex].subject_name}`
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: '#64748b', maxRotation: 30 }, grid: { color: 'rgba(255,255,255,.04)' } },
+          y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,.04)' }, min: 0, max: 100 }
+        }
+      }
+    });
+
+    // Riwayat list
+    listEl.innerHTML = '';
+    [...data.riwayat].reverse().forEach(r => {
+      const score = parseFloat(r.score);
+      let bgColor, textColor;
+      if      (score>=85) { bgColor='rgba(52,211,153,.15)';  textColor='#34d399'; }
+      else if (score>=70) { bgColor='rgba(56,189,248,.15)';  textColor='#38bdf8'; }
+      else if (score>=55) { bgColor='rgba(250,204,21,.15)';  textColor='#facc15'; }
+      else                { bgColor='rgba(248,113,113,.15)'; textColor='#f87171'; }
+
+      const date = new Date(r.submitted_at).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' });
+      const item = document.createElement('div');
+      item.className = 'riwayat-item';
+      item.innerHTML = `
+        <div class="ri-score" style="background:${bgColor};color:${textColor}">${score}</div>
+        <div class="ri-info">
+          <div class="ri-title">${r.assessment_title}</div>
+          <div class="ri-mapel">📚 ${r.subject_name}</div>
+        </div>
+        <div class="ri-date">${date}</div>`;
+      listEl.appendChild(item);
+    });
+
+  } catch(e) {
+    console.error(e);
+    listEl.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><p>Gagal memuat riwayat.</p></div>`;
+  }
+}
+
+// ══ HASIL AI ══════════════════════════════════════════════════════════════════
+async function muatHasilAI() {
+  showView('viewHasilAI');
+  // Reset ke loading state
+  document.getElementById('aiStatusJudul').textContent = 'Memuat...';
+  document.getElementById('aiStatusDesc').textContent  = 'Mengambil data AI kamu...';
+  document.getElementById('aiEmptyState').style.display        = 'none';
+  document.getElementById('aiStatusCard').style.display        = 'flex';
+  document.getElementById('aiRekomendasiBox').style.display    = 'block';
+  document.querySelector('.ai-stats-grid').style.display       = 'grid';
+  document.querySelector('.ai-progress-bar').style.display     = 'block';
+
+  try {
+    const data = await (await fetch('../backend/ambil_riwayat_siswa.php')).json();
+    const s    = data.summary;
+    const ai   = data.ai;
+
+    if (!s.total || !ai) {
+      document.getElementById('aiStatusCard').style.display     = 'none';
+      document.querySelector('.ai-stats-grid').style.display    = 'none';
+      document.querySelector('.ai-progress-bar').style.display  = 'none';
+      document.getElementById('aiRekomendasiBox').style.display = 'none';
+      document.getElementById('aiEmptyState').style.display     = 'block';
+      return;
+    }
+
+    // Icon & judul berdasarkan prediksi
+    const ikonMap = {
+      'Sangat Baik'       : { icon:'🌟', warna:'var(--accent3)' },
+      'Baik'              : { icon:'👍', warna:'var(--accent)'  },
+      'Cukup'             : { icon:'📘', warna:'#facc15'        },
+      'Perlu Peningkatan' : { icon:'💪', warna:'var(--danger)'  }
+    };
+    const cfg = ikonMap[ai.prediction] || { icon:'🤖', warna:'var(--accent)' };
+    document.getElementById('aiBigIcon').textContent = cfg.icon;
+    document.getElementById('aiStatusJudul').textContent = ai.prediction;
+    document.getElementById('aiStatusJudul').style.color = cfg.warna;
+
+    // Perbaiki rekomendasi yang bernilai 0 / kosong
+    const rekom = (ai.recommendation && String(ai.recommendation).trim() !== '0' && String(ai.recommendation).trim() !== '')
+      ? ai.recommendation
+      : (rata>=85 ? 'Pertahankan prestasi! Kamu bisa diberikan materi pengayaan atau tantangan soal lebih tinggi.'
+       : rata>=70 ? 'Bagus! Tingkatkan lagi dengan berlatih soal-soal yang lebih variatif.'
+       : rata>=55 ? 'Pemahaman cukup. Fokus pada materi yang masih lemah dan perbanyak latihan.'
+       : 'Perlu peningkatan. Ulangi materi dasar dan minta bantuan guru untuk bagian yang sulit.');
+
+    document.getElementById('aiStatusDesc').textContent  = rekom;
+    document.getElementById('aiStatusCard').style.borderColor = cfg.warna + '33';
+
+    // Mini stats
+    document.getElementById('aiRata').textContent  = s.rata;
+    document.getElementById('aiMax').textContent   = s.tertinggi;
+    document.getElementById('aiMin').textContent   = s.terendah;
+    document.getElementById('aiTotal').textContent = s.total;
+
+    // Progress bar (animasi setelah render)
+    const rata = parseFloat(s.rata) || 0;
+    document.getElementById('apScore').textContent = rata;
+    document.getElementById('apDesc').textContent  =
+      rata>=85 ? 'Pemahaman kamu sangat tinggi. Terus pertahankan!' :
+      rata>=70 ? 'Pemahaman kamu baik. Sedikit lagi menuju excellent!' :
+      rata>=55 ? 'Pemahaman cukup. Fokus pada materi yang masih lemah.' :
+                 'Pemahaman masih perlu ditingkatkan. Jangan menyerah!';
+    setTimeout(() => {
+      document.getElementById('apFill').style.width = rata + '%';
+    }, 100);
+
+    // Rekomendasi
+    document.getElementById('aiRekomendasiText').textContent = rekom;
+
+    // Probabilitas per level
+    const probaBox  = document.getElementById('aiProbaBox');
+    const probaList = document.getElementById('aiProbaList');
+    if (probaBox && probaList && ai.probabilitas && Object.keys(ai.probabilitas).length) {
+      probaBox.style.display = 'block';
+      const colors = {
+        'Sangat Baik'      : '#34d399',
+        'Baik'             : '#38bdf8',
+        'Cukup'            : '#facc15',
+        'Perlu Peningkatan': '#f87171'
+      };
+      probaList.innerHTML = Object.entries(ai.probabilitas)
+        .sort((a,b) => b[1]-a[1])
+        .map(([label, pct]) => `
+          <div style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:4px">
+              <span style="color:var(--text);font-weight:500">${label}</span>
+              <span style="color:${colors[label]||'var(--accent)'};font-weight:700">${pct}%</span>
+            </div>
+            <div style="height:6px;background:var(--surface2);border-radius:6px;overflow:hidden">
+              <div style="height:100%;width:${pct}%;background:${colors[label]||'var(--accent)'};border-radius:6px;transition:width 1s ease"></div>
+            </div>
+          </div>`).join('');
+    } else if (probaBox) {
+      probaBox.style.display = 'none';
+    }
+
+    // Insights
+    const insightsBox  = document.getElementById('aiInsightsBox');
+    const insightsList = document.getElementById('aiInsightsList');
+    if (insightsBox && insightsList && ai.insights && ai.insights.length) {
+      insightsBox.style.display = 'block';
+      insightsList.innerHTML = ai.insights.map(ins =>
+        `<li style="padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:.82rem;color:var(--text)">${ins}</li>`
+      ).join('');
+    } else if (insightsBox) {
+      insightsBox.style.display = 'none';
+    }
+
+    // Waktu update
+    const tgl = new Date(ai.created_at).toLocaleString('id-ID', {
+      day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'
+    });
+    document.getElementById('aiUpdatedAt').textContent = `Dianalisis terakhir: ${tgl}`;
+
+  } catch(e) {
+    console.error(e);
+    document.getElementById('aiStatusJudul').textContent = 'Gagal memuat';
+    document.getElementById('aiStatusDesc').textContent  = 'Terjadi kesalahan saat mengambil data AI.';
+  }
+}
+
+init();
+</script>
+</body>
+</html>

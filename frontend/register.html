@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daftar Akun — LA-AI</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 28px;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: .75rem;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .step .dot {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: #1a2438;
+      border: 1px solid rgba(255,255,255,.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .step.done .dot {
+      background: linear-gradient(135deg,#38bdf8,#818cf8);
+      border-color: transparent;
+      color: #0a0f1e;
+    }
+    .step.active .dot {
+      background: rgba(56,189,248,.15);
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+    .step.active { color: #e2e8f0; }
+    .step-line {
+      flex: 1;
+      height: 1px;
+      background: rgba(255,255,255,.07);
+      margin: 0 8px;
+    }
+    .step-line.done { background: linear-gradient(90deg,#38bdf8,#818cf8); }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .role-card {
+      padding: 16px 12px;
+      background: #1a2438;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color .2s, background .2s;
+    }
+    .role-card:hover { background: #1e2d47; border-color: rgba(56,189,248,.3); }
+    .role-card.selected { background: rgba(56,189,248,.08); border-color: #38bdf8; }
+    .role-card .role-icon { font-size: 28px; margin-bottom: 6px; }
+    .role-card .role-name { font-family:'Syne',sans-serif; font-weight:700; font-size:.85rem; color:#e2e8f0; }
+    .role-card .role-desc { font-size:.7rem; color:#64748b; margin-top:2px; font-weight:300; }
+    .role-card.selected .role-name { color: #38bdf8; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0 18px;
+    }
+    .divider::before, .divider::after {
+      content:''; flex:1; height:1px; background:rgba(255,255,255,.07);
+    }
+    .divider span { font-size:.7rem; color:#64748b; }
+
+    .strength-bar {
+      display: flex; gap: 4px; margin-top: 6px; margin-bottom: 2px;
+    }
+    .strength-bar .seg {
+      height: 3px; flex: 1; border-radius: 3px;
+      background: rgba(255,255,255,.08);
+      transition: background .3s;
+    }
+    .strength-label { font-size:.68rem; color:#64748b; }
+
+    .form-section { display: none; }
+    .form-section.active { display: block; }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #64748b;
+      font-size: .8rem;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: color .15s;
+      background: none; border: none;
+      padding: 0; width: auto;
+      box-shadow: none;
+    }
+    .back-link:hover { color: #e2e8f0; transform: none; box-shadow: none; background: none; }
+
+    .success-box {
+      display: none;
+      text-align: center;
+      padding: 20px 0 8px;
+    }
+    .success-box .s-icon {
+      width: 56px; height: 56px;
+      background: rgba(52,211,153,.12);
+      border: 1px solid rgba(52,211,153,.25);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 16px;
+    }
+    .success-box h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 800;
+      color: #e2e8f0; margin-bottom: 6px;
+    }
+    .success-box p { font-size: .82rem; color: #64748b; font-weight: 300; }
+  </style>
+</head>
+<body class="login-body">
+
+<div class="login-card" style="width:420px">
+  <div class="login-logo">
+    <div class="logo-icon">🧠</div>
+    <span>LA–AI</span>
+  </div>
+
+  <!-- Step indicator -->
+  <div class="step-indicator" id="stepIndicator">
+    <div class="step active" id="step1">
+      <div class="dot">1</div>
+      Pilih Peran
+    </div>
+    <div class="step-line" id="line1"></div>
+    <div class="step" id="step2">
+      <div class="dot">2</div>
+      Data Diri
+    </div>
+    <div class="step-line" id="line2"></div>
+    <div class="step" id="step3">
+      <div class="dot">3</div>
+      Selesai
+    </div>
+  </div>
+
+  <form action="../backend/register.php" method="POST" id="regForm">
+    <input type="hidden" name="role" id="hiddenRole">
+
+    <!-- STEP 1: Pilih Peran -->
+    <div class="form-section active" id="sec1">
+      <div class="role-grid">
+        <div class="role-card" onclick="pilihRole('guru', this)">
+          <div class="role-icon">👩‍🏫</div>
+          <div class="role-name">Guru</div>
+          <div class="role-desc">Kelola kelas & assessment</div>
+        </div>
+        <div class="role-card" onclick="pilihRole('siswa', this)">
+          <div class="role-icon">🧑‍🎓</div>
+          <div class="role-name">Siswa</div>
+          <div class="role-desc">Ikuti pembelajaran & quiz</div>
+        </div>
+      </div>
+      <button type="button" onclick="keStep2()" id="btnStep1" style="opacity:.5;pointer-events:none">
+        Lanjut →
+      </button>
+    </div>
+
+    <!-- STEP 2: Data Diri -->
+    <div class="form-section" id="sec2">
+      <button type="button" class="back-link" onclick="keStep1()">← Kembali</button>
+      <div class="field-group">
+        <div class="field-wrap">
+          <span class="field-icon">😊</span>
+          <input type="text" name="name" placeholder="Nama lengkap" required>
+        </div>
+        <div class="field-wrap">
+          <span class="field-icon">✉️</span>
+          <input type="email" name="email" placeholder="Alamat email" required>
+        </div>
+        <div class="field-wrap">
+          <span class="field-icon">🔒</span>
+          <input type="password" name="password" id="pwInput" placeholder="Buat kata sandi" oninput="cekKekuatan(this.value)" required>
+        </div>
+        <div>
+          <div class="strength-bar">
+            <div class="seg" id="s1"></div>
+            <div class="seg" id="s2"></div>
+            <div class="seg" id="s3"></div>
+            <div class="seg" id="s4"></div>
+          </div>
+          <span class="strength-label" id="strengthLabel"></span>
+        </div>
+        <div class="field-wrap">
+          <span class="field-icon">🔒</span>
+          <input type="password" name="confirm_password" placeholder="Ulangi kata sandi" required>
+        </div>
+      </div>
+      <button type="submit">Buat Akun →</button>
+    </div>
+  </form>
+
+  <!-- STEP 3: Sukses (ditampilkan via PHP redirect atau JS) -->
+  <div class="success-box" id="secSuccess">
+    <div class="s-icon">✅</div>
+    <h2>Akun Berhasil Dibuat!</h2>
+    <p>Silakan login menggunakan akun yang baru saja kamu buat.</p>
+    <a href="index.html" style="text-decoration:none">
+      <button type="button" style="margin-top:20px">Ke Halaman Login →</button>
+    </a>
+  </div>
+
+  <p class="login-footer" id="footerLink">
+    Sudah punya akun? <a href="index.html">Masuk di sini</a>
+  </p>
+</div>
+
+<script>
+let roleTerpilih = '';
+
+function pilihRole(role, el) {
+  roleTerpilih = role;
+  document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('hiddenRole').value = role;
+  const btn = document.getElementById('btnStep1');
+  btn.style.opacity = '1';
+  btn.style.pointerEvents = 'auto';
+}
+
+function keStep2() {
+  if (!roleTerpilih) return;
+  document.getElementById('sec1').classList.remove('active');
+  document.getElementById('sec2').classList.add('active');
+
+  // update step indicator
+  document.getElementById('step1').classList.remove('active');
+  document.getElementById('step1').classList.add('done');
+  document.getElementById('line1').classList.add('done');
+  document.getElementById('step2').classList.add('active');
+}
+
+function keStep1() {
+  document.getElementById('sec2').classList.remove('active');
+  document.getElementById('sec1').classList.add('active');
+
+  document.getElementById('step2').classList.remove('active');
+  document.getElementById('step1').classList.remove('done');
+  document.getElementById('step1').classList.add('active');
+  document.getElementById('line1').classList.remove('done');
+}
+
+function cekKekuatan(pw) {
+  const segs = [document.getElementById('s1'), document.getElementById('s2'),
+                document.getElementById('s3'), document.getElementById('s4')];
+  const label = document.getElementById('strengthLabel');
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/[0-9!@#$%^&*]/.test(pw)) score++;
+
+  const colors  = ['#f87171','#fb923c','#facc15','#34d399'];
+  const labels  = ['Sangat Lemah','Lemah','Cukup Kuat','Kuat'];
+  segs.forEach((s, i) => {
+    s.style.background = i < score ? colors[score-1] : 'rgba(255,255,255,.08)';
+  });
+  label.textContent = pw.length ? labels[Math.max(0, score-1)] : '';
+  label.style.color = pw.length ? colors[Math.max(0, score-1)] : '#64748b';
+}
+
+// Cek URL param sukses (jika PHP redirect ke register.html?success=1)
+if (new URLSearchParams(window.location.search).get('success') === '1') {
+  document.getElementById('stepIndicator').style.display = 'none';
+  document.getElementById('regForm').style.display = 'none';
+  document.getElementById('footerLink').style.display = 'none';
+  document.getElementById('secSuccess').style.display = 'block';
+  document.getElementById('step2').classList.remove('active');
+  document.getElementById('step2').classList.add('done');
+  document.getElementById('line2').classList.add('done');
+  document.getElementById('step3').classList.add('active');
+  document.getElementById('stepIndicator').style.display = 'flex';
+}
+</script>
+
+</body>
+</html>
